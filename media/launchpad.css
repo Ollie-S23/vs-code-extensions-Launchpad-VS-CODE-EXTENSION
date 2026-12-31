@@ -1,0 +1,175 @@
+/*
+ * The launchpad page's styles.
+ * Used by: src/launchpadView.ts, which also sets --columns and --rows.
+ */
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100dvw;
+  height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Pages sit side by side; scrolling sideways snaps to one at a time */
+#Pages {
+  flex: 6; /* 6 rows of height */
+  min-height: 0;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.Page {
+  flex: 0 0 100%;
+  min-height: 0;
+  scroll-snap-align: start;
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+  gap: 8px;
+  padding: 20px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.ItemGroup {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+  border: none;
+  font: inherit;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+}
+
+/* Constrains the image wrapper so it shares vertical space with .ItemText */
+.ItemImage {
+  container-type: size;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ItemImage img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain; /* Keeps aspect ratio without overflowing */
+  display: block;
+}
+
+/* Stands in for a missing icon */
+.ItemLetter {
+  /* Square, limited by both the width and height available */
+  width: min(64px, 100cqw, 100cqh);
+  height: min(64px, 100cqw, 100cqh);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  font-size: 24px;
+  color: var(--vscode-button-foreground);
+  background-color: var(--vscode-button-background);
+}
+
+/* Keeps text centered and prevents it from shrinking or wrapping awkwardly */
+.ItemText {
+  flex-shrink: 0;
+  width: 100%;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#PageControls {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+
+#PageControls[hidden] {
+  display: none;
+}
+
+#PageControls button {
+  padding: 0;
+  border: none;
+  color: var(--vscode-foreground);
+  background: none;
+  cursor: pointer;
+}
+
+#PreviousPage, #NextPage {
+  width: 24px;
+  height: 24px;
+  font-size: 20px;
+  line-height: 1;
+}
+
+#PageControls button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+#PageControls .PageDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background-color: var(--vscode-foreground);
+  opacity: 0.3;
+}
+
+#PageControls .PageDot[aria-current="page"] {
+  opacity: 1;
+}
+
+/* Taskbar */
+#TrayLayoutParent {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: row; /* Ensures items line up horizontally on the x-axis */
+  justify-content: center;
+  align-items: stretch;
+  gap: 8px;
+  background-color: aqua;
+  border-radius: 5px;
+  padding: 5px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+#TrayLayoutParent.DropTarget {
+  outline: 3px dashed black;
+  outline-offset: -6px;
+}
+
+#TrayLayoutParent:empty::before {
+  content: 'Drag extensions here';
+  align-self: center;
+  color: black;
+}
+
+/* Keeps taskbar items the same width as 1 grid column */
+#TrayLayoutParent .ItemGroup {
+  color: black; /* Readable on the tray in dark themes too */
+  flex: 0 1 calc(100% / var(--columns));
+}

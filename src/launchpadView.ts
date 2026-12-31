@@ -1,139 +1,102 @@
 /*
- * Builds the launchpad page: a grid of items with a tray below it.
+ * Builds the launchpad page: pages of items in a grid, with a tray of the user's favourites below.
  * Used by: src/extension.ts.
+ * Depends on: media/launchpad.css, media/launchpad.js.
  */
 
-const GRID_ITEM_COUNT = 28;
-const TRAY_ITEM_COUNT = 3;
+const COLUMNS = 7;
+const ROWS = 6;
+const ITEMS_PER_PAGE = COLUMNS * ROWS;
+const TRAY_ITEM_LIMIT = COLUMNS;
 
-const styles = /* css */ `
-html, body {
-  margin: 0;
-  padding: 0;
-  width: 100dvw;
-  height: 100dvh;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
+export interface LaunchpadItem {
+	/** The extension's id, sent back when the item is clicked or put in the tray. */
+	id: string;
+	/** Text under the picture. */
+	label: string;
+	/** The picture's address in the webview; without one, the label's first letter is shown. */
+	imageUri: string | undefined;
 }
 
-#ItemsLayoutParent {
-  flex: 6; /* 6 rows of height */
-  min-height: 0;
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  grid-template-rows: repeat(6, minmax(0, 1fr));
-  gap: 8px;
-  padding: 20px;
-  box-sizing: border-box;
-  overflow: hidden;
+/**
+ * Makes text safe to put in HTML, as extension names can contain any character.
+ * Used by: renderItem.
+ *
+ * @param text - The plain text.
+ * @returns The text with HTML's special characters escaped.
+ */
+function escapeHtml(text: string): string {
+	return text.replace(/[&<>"']/g, character => `&#${character.charCodeAt(0)};`);
 }
-
-.ItemGroup {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-}
-
-/* Constrains the image wrapper so it shares vertical space with .ItemText */
-.ItemImage {
-  flex: 1;
-  min-height: 0;
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.ItemImage img {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain; /* Keeps aspect ratio without overflowing */
-  display: block;
-}
-
-/* Keeps text centered and prevents it from shrinking or wrapping awkwardly */
-.ItemText {
-  flex-shrink: 0;
-  width: 100%;
-  text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* Taskbar */
-#TrayLayoutParent {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: row; /* Ensures items line up horizontally on the x-axis */
-  justify-content: center;
-  align-items: stretch;
-  gap: 8px;
-  background-color: aqua;
-  border-radius: 5px;
-  padding: 5px;
-  box-sizing: border-box;
-  overflow: hidden;
-}
-
-/* Keeps taskbar items the same width as 1 grid column */
-#TrayLayoutParent .ItemGroup {
-  flex: 0 1 calc(100% / 7);
-}
-`;
 
 /**
  * One item: a picture with a label under it.
  * Used by: renderLaunchpad.
  *
- * @param label - Text under the picture.
- * @param imageUri - The picture's address in the webview.
+ * @param item - The item's label and picture.
  * @returns The item's HTML.
  */
-function renderItem(label: string, imageUri: string): string {
-	return `<div class="ItemGroup">
-  <div class="ItemImage"><img src="${imageUri}" alt="${label}"></div>
-  <div class="ItemText">${label}</div>
-</div>`;
+function renderItem({ id, label, imageUri }: LaunchpadItem): string {
+	const text = escapeHtml(label);
+	const image = imageUri
+		? `<img src="${escapeHtml(imageUri)}" alt="" draggable="false">`
+		: `<div class="ItemLetter" aria-hidden="true">${escapeHtml([...label][0]?.toUpperCase() ?? '')}</div>`;
+
+	return `<button class="ItemGroup" draggable="true" data-id="${escapeHtml(id)}" title="${text}">
+  <div class="ItemImage">${image}</div>
+  <div class="ItemText">${text}</div>
+</button>`;
 }
 
 /**
  * The whole page.
  * Used by: src/extension.ts (openLaunchpad).
  *
- * @param imageUri - The picture used for every item.
- * @param cspSource - Where the webview may load pictures from.
+ * @param items - What to show in the grid, split into pages.
+ * @param trayItems - What to show in the tray.
+ * @param styleUri - The address of media/launchpad.css in the webview.
+ * @param scriptUri - The address of media/launchpad.js in the webview.
+ * @param cspSource - Where the webview may load files from.
  * @returns The page's HTML.
  */
-export function renderLaunchpad(imageUri: string, cspSource: string): string {
-	const item = renderItem('Settings', imageUri);
+export function renderLaunchpad(
+	items: LaunchpadItem[],
+	trayItems: LaunchpadItem[],
+	styleUri: string,
+	scriptUri: string,
+	cspSource: string
+): string {
+	const pages: string[] = [];
+	for (let start = 0; start === 0 || start < items.length; start += ITEMS_PER_PAGE) {
+		pages.push(`<div class="Page">${items.slice(start, start + ITEMS_PER_PAGE).map(renderItem).join('\n')}</div>`);
+	}
+	const dots = pages.map((_, i) => `<button class="PageDot" aria-label="Page ${i + 1}"></button>`);
 
 	return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${cspSource}; style-src 'unsafe-inline';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${cspSource}; style-src ${cspSource} 'unsafe-inline'; script-src ${cspSource};">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Launchpad</title>
-  <style>${styles}</style>
+  <style>:root { --columns: ${COLUMNS}; --rows: ${ROWS}; }</style>
+  <link rel="stylesheet" href="${escapeHtml(styleUri)}">
 </head>
 <body>
-<div id="ItemsLayoutParent">
-${item.repeat(GRID_ITEM_COUNT)}
+<div id="Pages">
+${pages.join('\n')}
 </div>
-<div id="TrayLayoutParent">
-${item.repeat(TRAY_ITEM_COUNT)}
+<div id="PageControls"${pages.length === 1 ? ' hidden' : ''}>
+<button id="PreviousPage" aria-label="Previous page">&#8249;</button>
+${dots.join('\n')}
+<button id="NextPage" aria-label="Next page">&#8250;</button>
 </div>
+<div id="TrayLayoutParent" data-limit="${TRAY_ITEM_LIMIT}">${trayItems.map(renderItem).join('')}</div>
+<script src="${escapeHtml(scriptUri)}"></script>
 </body>
 </html>`;
 }
 
 // References:
 // https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_grid_layout
+// https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_scroll_snap
