@@ -1,35 +1,98 @@
 /*
  * The launchpad page's behaviour. Runs in the webview, not in the extension.
  * Opens clicked items.
- * Moves between pages: arrow buttons, dots, arrow keys, or swiping the grid sideways.
+ * Splits the items into pages, showing only those that match the search, best first.
+ * Sorts the items by name, A to Z or Z to A.
+ * Moves between pages: dots, arrow keys, or swiping the grid sideways.
  * Fills the tray: drag an item in to add it, within to reorder, or back to the grid to remove it.
- * Used by: src/launchpadView.ts. Sends messages to: src/extension.ts.
+ * Depends on: media/fuzzy.js (loaded first). Used by: src/launchpadView.ts. Sends messages to: src/extension.ts.
  */
 
 const vscode = acquireVsCodeApi();
 const pages = document.getElementById('Pages');
-const dots = [...document.querySelectorAll('.PageDot')];
-const previous = document.getElementById('PreviousPage');
-const next = document.getElementById('NextPage');
+const dotRow = document.getElementById('PageDots');
+const search = document.getElementById('Search');
+const sortButton = document.getElementById('Sort');
+const items = [...pages.children];
+let direction = 1; // 1 for A to Z, -1 for Z to A
 let current = 0;
+
+// Ignores capitals, and sorts numbers by value, so "File 2" comes before "File 10".
+// Shared, as setting up the rules for every comparison is slow.
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
+/**
+ * Sorts items by a text value, A-Z or Z-A.
+ *
+ * @template T
+ * @param {T[]} items - What to sort.
+ * @param {(item: T) => string} text - Gets the text to sort by.
+ * @param {1 | -1} [direction] - 1 for A-Z, -1 for Z-A.
+ * @returns {T[]} A sorted copy.
+ */
+const sortByText = (items, text, direction = 1) =>
+  [...items].sort((a, b) => direction * collator.compare(text(a), text(b)));
+
+// How well an item matches; 0 is no match. Part of its id (publisher.name) counts as the weakest match.
+function scoreItem(query, item) {
+  return Fuzzy.score(query, item.title) || (item.dataset.id.toLowerCase().includes(query.toLowerCase()) ? 1 : 0);
+}
+
+function showMatchingItems() {
+  const query = search.value.trim();
+  const sorted = sortByText(items, item => item.title, direction);
+  // Equal scores stay in name order.
+  const matches = !query ? sorted : sorted
+    .map(item => ({ item, score: scoreItem(query, item) }))
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score)
+    .map(({ item }) => item);
+  const pageSize = Number(pages.dataset.pageSize);
+  const pageCount = Math.max(1, Math.ceil(matches.length / pageSize));
+
+  pages.replaceChildren(...Array.from({ length: pageCount }, (_, i) => {
+    const page = document.createElement('div');
+    page.className = 'Page';
+    page.append(...matches.slice(i * pageSize, (i + 1) * pageSize));
+    return page;
+  }));
+  dotRow.replaceChildren(...Array.from({ length: pageCount }, (_, i) => {
+    const dot = document.createElement('button');
+    dot.className = 'PageDot';
+    dot.ariaLabel = 'Page ' + (i + 1);
+    dot.addEventListener('click', () => goTo(i));
+    return dot;
+  }));
+  pages.scrollLeft = 0;
+  setCurrent(0);
+}
 
 function setCurrent(page) {
   current = page;
-  dots.forEach((dot, i) => dot.setAttribute('aria-current', i === page ? 'page' : 'false'));
-  previous.disabled = page === 0;
-  next.disabled = page === dots.length - 1;
+  [...dotRow.children].forEach((dot, i) => dot.setAttribute('aria-current', i === page ? 'page' : 'false'));
+}
+
+function showSortDirection() {
+  sortButton.textContent = direction === 1 ? 'A–Z' : 'Z–A';
+  sortButton.title = direction === 1 ? 'Sorted A to Z. Click for Z to A.' : 'Sorted Z to A. Click for A to Z.';
 }
 
 function goTo(page) {
-  setCurrent(Math.max(0, Math.min(page, dots.length - 1)));
+  setCurrent(Math.max(0, Math.min(page, dotRow.children.length - 1)));
   pages.scrollTo({ left: current * pages.clientWidth, behavior: 'smooth' });
 }
 
-previous.addEventListener('click', () => goTo(current - 1));
-next.addEventListener('click', () => goTo(current + 1));
-dots.forEach((dot, i) => dot.addEventListener('click', () => goTo(i)));
+search.addEventListener('input', showMatchingItems);
+sortButton.addEventListener('click', () => {
+  direction = -direction;
+  showSortDirection();
+  showMatchingItems();
+});
 pages.addEventListener('scrollend', () => setCurrent(Math.round(pages.scrollLeft / pages.clientWidth)));
 window.addEventListener('keydown', e => {
+  if (e.target === search && search.value) {
+    return; // The arrow keys move the text cursor instead
+  }
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
     e.preventDefault();
     goTo(current + (e.key === 'ArrowRight' ? 1 : -1));
@@ -93,7 +156,9 @@ document.addEventListener('drop', e => {
   saveTray();
 });
 
-setCurrent(0);
+showSortDirection();
+showMatchingItems();
 
 // References:
 // https://developer.mozilla.org/en-US/docs/Web/API/HTML_Drag_and_Drop_API
+// https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Collator

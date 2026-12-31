@@ -7,6 +7,7 @@
     "type": "git",
     "url": "https://github.com/Ollie-S23/vs-code-extensions-Launchpad-VS-CODE-EXTENSION.git"
   },
+  "license": "MIT",
   "version": "0.0.2",
   "engines": {
     "vscode": "^1.150.0"

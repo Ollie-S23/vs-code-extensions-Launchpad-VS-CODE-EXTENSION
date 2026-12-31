@@ -4,6 +4,10 @@
 ## 0.0.2
 
 - The activity bar icon opens the launchpad.
+- The grid shows the installed extensions, in pages, with a fuzzy search box and A to Z or Z to A sorting.
+- Extensions can be dragged into the tray.
+- New look: background image, larger icons and a floating tray.
+- Added the MIT license.
 
 ## 0.0.1
 

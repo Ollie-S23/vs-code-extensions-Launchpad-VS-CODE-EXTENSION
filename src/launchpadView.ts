@@ -1,13 +1,12 @@
 /*
- * Builds the launchpad page: pages of items in a grid, with a tray of the user's favourites below.
+ * Builds the launchpad page: a search box, a sort button, a grid of items, and a tray of the user's favourites.
  * Used by: src/extension.ts.
- * Depends on: media/launchpad.css, media/launchpad.js.
+ * Depends on: media/launchpad.css, media/fuzzy.js, media/launchpad.js.
  */
 
 const COLUMNS = 7;
-const ROWS = 6;
-const ITEMS_PER_PAGE = COLUMNS * ROWS;
-const TRAY_ITEM_LIMIT = COLUMNS;
+const ROWS = 5;
+const TRAY_ITEM_LIMIT = 12;
 
 export interface LaunchpadItem {
 	/** The extension's id, sent back when the item is clicked or put in the tray. */
@@ -52,10 +51,10 @@ function renderItem({ id, label, imageUri }: LaunchpadItem): string {
  * The whole page.
  * Used by: src/extension.ts (openLaunchpad).
  *
- * @param items - What to show in the grid, split into pages.
+ * @param items - What to show in the grid; media/launchpad.js splits them into pages.
  * @param trayItems - What to show in the tray.
  * @param styleUri - The address of media/launchpad.css in the webview.
- * @param scriptUri - The address of media/launchpad.js in the webview.
+ * @param scriptUris - The addresses of the page's scripts in the webview, in loading order.
  * @param cspSource - Where the webview may load files from.
  * @returns The page's HTML.
  */
@@ -63,15 +62,9 @@ export function renderLaunchpad(
 	items: LaunchpadItem[],
 	trayItems: LaunchpadItem[],
 	styleUri: string,
-	scriptUri: string,
+	scriptUris: string[],
 	cspSource: string
 ): string {
-	const pages: string[] = [];
-	for (let start = 0; start === 0 || start < items.length; start += ITEMS_PER_PAGE) {
-		pages.push(`<div class="Page">${items.slice(start, start + ITEMS_PER_PAGE).map(renderItem).join('\n')}</div>`);
-	}
-	const dots = pages.map((_, i) => `<button class="PageDot" aria-label="Page ${i + 1}"></button>`);
-
 	return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -83,16 +76,16 @@ export function renderLaunchpad(
   <link rel="stylesheet" href="${escapeHtml(styleUri)}">
 </head>
 <body>
-<div id="Pages">
-${pages.join('\n')}
+<div id="Toolbar">
+<input id="Search" type="search" placeholder="Search" aria-label="Search extensions">
+<button id="Sort"></button>
 </div>
-<div id="PageControls"${pages.length === 1 ? ' hidden' : ''}>
-<button id="PreviousPage" aria-label="Previous page">&#8249;</button>
-${dots.join('\n')}
-<button id="NextPage" aria-label="Next page">&#8250;</button>
+<div id="Pages" data-page-size="${COLUMNS * ROWS}">
+${items.map(renderItem).join('\n')}
 </div>
+<div id="PageDots"></div>
 <div id="TrayLayoutParent" data-limit="${TRAY_ITEM_LIMIT}">${trayItems.map(renderItem).join('')}</div>
-<script src="${escapeHtml(scriptUri)}"></script>
+${scriptUris.map(uri => `<script src="${escapeHtml(uri)}"></script>`).join('\n')}
 </body>
 </html>`;
 }

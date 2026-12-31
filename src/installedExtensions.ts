@@ -15,7 +15,7 @@ export interface InstalledExtension {
 }
 
 /**
- * The extensions the user has installed, sorted by name.
+ * The extensions the user has installed, in no set order (media/launchpad.js sorts them).
  * Leaves out the ones built into VS Code. VS Code does not report disabled extensions.
  *
  * To show an icon in a webview, pass iconUri through webview.asWebviewUri and
@@ -33,8 +33,7 @@ export function getInstalledExtensions(): InstalledExtension[] {
 				name: displayName || name || extension.id,
 				iconUri: icon ? vscode.Uri.joinPath(extension.extensionUri, icon) : undefined
 			};
-		})
-		.sort((a, b) => a.name.localeCompare(b.name));
+		});
 }
 
 // References:

@@ -13,5 +13,6 @@ vsc-extension-quickstart.md
 **/*.ts
 **/.vscode-test.*
 
+images.jpg
 test.html
 test.css

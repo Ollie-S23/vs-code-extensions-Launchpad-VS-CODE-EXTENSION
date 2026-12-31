@@ -90,7 +90,7 @@ function openLaunchpad({ extensionUri, globalState: storage }: vscode.ExtensionC
 		items,
 		trayItems,
 		mediaUri('launchpad.css'),
-		mediaUri('launchpad.js'),
+		[mediaUri('fuzzy.js'), mediaUri('launchpad.js')],
 		webview.cspSource
 	);
 }

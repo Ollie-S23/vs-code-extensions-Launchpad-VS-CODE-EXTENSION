@@ -1,6 +1,7 @@
 /*
  * The launchpad page's styles.
  * Used by: src/launchpadView.ts, which also sets --columns and --rows.
+ * Depends on: media/fresh-spring-background.jpg.
  */
 
 html, body {
@@ -9,14 +10,61 @@ html, body {
   width: 100dvw;
   height: 100dvh;
   overflow: hidden;
+}
+
+body {
   display: flex;
   flex-direction: column;
+  align-items: center;
+  color: #1d2b1f; /* Dark in every VS Code theme, as the image is bright */
+  background: #e8f1dc url('fresh-spring-background.jpg') center / cover;
+}
+
+:focus-visible {
+  outline: 2px solid #1d2b1f;
+  outline-offset: -2px;
+}
+
+#Toolbar {
+  flex-shrink: 0;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  width: min(320px, 90%);
+  margin: 20px 0 12px;
+}
+
+#Search {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+
+#Sort {
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+#Search, #Sort {
+  padding: 5px 10px;
+  box-sizing: border-box;
+  border: 1px solid rgb(0 0 0 / 20%);
+  border-radius: 6px;
+  font: inherit;
+  color: inherit;
+  color-scheme: light;
+  background-color: rgb(255 255 255 / 45%);
+}
+
+#Search::placeholder {
+  color: rgb(0 0 0 / 60%);
 }
 
 /* Pages sit side by side; scrolling sideways snaps to one at a time */
 #Pages {
-  flex: 6; /* 6 rows of height */
+  flex: 1;
   min-height: 0;
+  width: 100%;
   display: flex;
   overflow-x: auto;
   overflow-y: hidden;
@@ -31,10 +79,16 @@ html, body {
   display: grid;
   grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
   grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
-  gap: 8px;
-  padding: 20px;
+  gap: 16px 8px;
+  padding: 8px 5%;
   box-sizing: border-box;
   overflow: hidden;
+}
+
+.Page:empty::before {
+  content: 'No extensions found';
+  grid-column: 1 / -1;
+  text-align: center;
 }
 
 .ItemGroup {
@@ -42,22 +96,31 @@ html, body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
   padding: 0;
   border: none;
+  border-radius: 8px;
   font: inherit;
   color: inherit;
   background: none;
   cursor: pointer;
 }
 
-/* Constrains the image wrapper so it shares vertical space with .ItemText */
+.ItemGroup:hover .ItemImage {
+  filter: brightness(1.08);
+}
+
+.ItemGroup:active .ItemImage {
+  filter: brightness(0.7);
+}
+
+/* Shares vertical space with .ItemText, and is what the icon's size is measured against */
 .ItemImage {
   container-type: size;
-  flex: 1;
+  flex: 0 1 72px;
   min-height: 0;
   width: 100%;
   display: flex;
@@ -65,28 +128,27 @@ html, body {
   justify-content: center;
 }
 
+/* Every icon is the same square, limited by both the width and height available */
+.ItemImage img, .ItemLetter {
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+  border-radius: 22%;
+}
+
 .ItemImage img {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain; /* Keeps aspect ratio without overflowing */
-  display: block;
+  object-fit: contain;
 }
 
 /* Stands in for a missing icon */
 .ItemLetter {
-  /* Square, limited by both the width and height available */
-  width: min(64px, 100cqw, 100cqh);
-  height: min(64px, 100cqw, 100cqh);
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 8px;
-  font-size: 24px;
-  color: var(--vscode-button-foreground);
-  background-color: var(--vscode-button-background);
+  color: white;
+  font-size: min(32px, 50cqw, 50cqh);
+  background: linear-gradient(#5b9dff, #2563d9);
 }
 
-/* Keeps text centered and prevents it from shrinking or wrapping awkwardly */
 .ItemText {
   flex-shrink: 0;
   width: 100%;
@@ -94,82 +156,73 @@ html, body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  text-shadow: 0 0 4px rgb(255 255 255 / 80%);
 }
 
-#PageControls {
+#PageDots {
   flex-shrink: 0;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding-bottom: 8px;
+  margin: 4px 0 8px;
 }
 
-#PageControls[hidden] {
-  display: none;
-}
-
-#PageControls button {
+/* A button with room to click, drawn as a small dot */
+.PageDot {
+  width: 20px;
+  height: 20px;
   padding: 0;
   border: none;
-  color: var(--vscode-foreground);
-  background: none;
+  background: radial-gradient(circle, #1d2b1f 4px, transparent 5px);
+  opacity: 0.35;
   cursor: pointer;
 }
 
-#PreviousPage, #NextPage {
-  width: 24px;
-  height: 24px;
-  font-size: 20px;
-  line-height: 1;
-}
-
-#PageControls button:disabled {
-  opacity: 0.3;
-  cursor: default;
-}
-
-#PageControls .PageDot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background-color: var(--vscode-foreground);
-  opacity: 0.3;
-}
-
-#PageControls .PageDot[aria-current="page"] {
+.PageDot[aria-current="page"] {
   opacity: 1;
 }
 
-/* Taskbar */
+.PageDot:only-child {
+  visibility: hidden; /* One page needs no dots, but keep the space */
+}
+
+/* Floating tray of icons */
 #TrayLayoutParent {
-  flex: 1;
-  min-height: 0;
+  flex-shrink: 0;
   display: flex;
-  flex-direction: row; /* Ensures items line up horizontally on the x-axis */
   justify-content: center;
-  align-items: stretch;
-  gap: 8px;
-  background-color: aqua;
-  border-radius: 5px;
-  padding: 5px;
+  align-items: center;
+  gap: 10px;
+  min-width: 180px;
+  max-width: calc(100% - 24px);
+  height: 64px;
+  margin-bottom: 12px;
+  padding: 0 10px;
   box-sizing: border-box;
-  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 60%);
+  border-radius: 18px;
+  background-color: rgb(255 255 255 / 35%);
+  box-shadow: 0 2px 12px rgb(0 0 0 / 15%);
+  backdrop-filter: blur(20px);
 }
 
 #TrayLayoutParent.DropTarget {
-  outline: 3px dashed black;
-  outline-offset: -6px;
+  border-color: #1d2b1f;
+  background-color: rgb(255 255 255 / 60%);
 }
 
 #TrayLayoutParent:empty::before {
   content: 'Drag extensions here';
-  align-self: center;
-  color: black;
 }
 
-/* Keeps taskbar items the same width as 1 grid column */
 #TrayLayoutParent .ItemGroup {
-  color: black; /* Readable on the tray in dark themes too */
-  flex: 0 1 calc(100% / var(--columns));
+  width: 46px; /* Shrinks when the tray runs out of room */
+  height: 46px;
 }
+
+/* The name still shows when hovering */
+#TrayLayoutParent .ItemText {
+  display: none;
+}
+
+/* References:
+ * https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_containment/Container_queries
+ */
